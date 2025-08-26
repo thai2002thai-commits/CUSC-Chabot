@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Recorder</title>
+</head>
+<body>
+<script>
+let mediaRecorder;
+let chunks = [];
+
+async function startRecording() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  mediaRecorder = new MediaRecorder(stream);
+
+  mediaRecorder.ondataavailable = e => {
+    if (e.data.size > 0) {
+      chunks.push(e.data);
+    }
+  };
+
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(chunks, { type: 'audio/webm' });
+    window.parent.postMessage({ type: 'audio_blob', blob: blob }, "*");
+    chunks = [];
+  };
+
+  mediaRecorder.start();
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    mediaRecorder.stop();
+  }
+}
+
+window.addEventListener("message", (event) => {
+  if (event.data.type === "start_recording") {
+    startRecording();
+  } else if (event.data.type === "stop_recording") {
+    stopRecording();
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nhúng Mini ChatBot</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    #chatbot-toggle {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1000;
+      transition: all 0.5s ease-in-out;
+    }
+
+    .chatbot-button {
+      width: 120px;
+      height: 120px;
+      padding: 0;
+      border-radius: 50%;
+      background-color: white;
+      border: 1.5px solid black;
+      cursor: pointer;
+      overflow: hidden;
+      box-shadow: 0px 0px 8px rgba(0, 0, 0, 0.2);
+      transition: all 0.5s ease-in-out;
+    }
+
+    .chatbot-avatar-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      transform-origin: center;
+      pointer-events: none;
+    }
+
+    #chatbot-frame {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 999;
+      transition: all 0.6s ease-in-out;
+    }
+
+    #chatbot-frame.active {
+      width: 360px;
+      height: 520px;
+      border-radius: 10px;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #chatbot-frame iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    #expand-btn {
+      position: absolute;
+      top: 17px;
+      left: 17px;
+      z-index: 1001;
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 16px;
+      padding: 4.5px 7px;
+      cursor: pointer;
+      color: #2c5088;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      display: none;
+    }
+
+    #chatbot-frame.active #expand-btn {
+      display: block;
+    }
+
+    #close-chatbot {
+    position: absolute;
+    top: 17px;
+    right: 17px;
+    z-index: 1001;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 16px;
+    padding: 4.5px 4.5px;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    display: none; /* Ẩn mặc định */
+    }
+
+    #chatbot-frame.active #close-chatbot {
+    display: block; /* Hiện khi chatbot mở */
+    }
+  </style>
+</head>
+<body>
+    <h1 style="color: #2c5088; font-size: 55px; margin: 25px;">
+    A RANDOM CUSC WEBSITE...
+    </h1>
+
+  <!-- Nút mở ChatBot -->
+  <div id="chatbot-toggle">
+    <button class="chatbot-button" onclick="expandChatbot()">
+      <iframe 
+        class="chatbot-avatar-iframe" 
+        src="https://cbot.cusc.vn/model/Avatar.html" 
+        title="3D Avatar" 
+        scrolling="no"
+      ></iframe>
+    </button>
+  </div>
+
+  <!-- Iframe chứa chatbot -->
+  <div id="chatbot-frame">
+    <button id="close-chatbot" onclick="collapseChatbot()">❌</button>
+    <button id="expand-btn" onclick="openFullChatbot()">⤢</button>
+    <iframe 
+      src="https://cbot.cusc.vn/mini/" 
+      allow="microphone"
+    ></iframe>
+  </div>
+
+  <script>
+    function expandChatbot() {
+      // 1. Bắt đầu hiệu ứng mở rộng
+      const chatbotFrame = document.getElementById("chatbot-frame");
+      const toggleBtn = document.getElementById("chatbot-toggle");
+
+      chatbotFrame.classList.add("active");
+
+      // 2. Ẩn nút sau animation (delay 500ms cho khớp với transition)
+      setTimeout(() => {
+        toggleBtn.style.display = "none";
+      }, 500);
+    }
+
+    function collapseChatbot() {
+    const chatbotFrame = document.getElementById("chatbot-frame");
+    const toggleBtn = document.getElementById("chatbot-toggle");
+
+    chatbotFrame.classList.remove("active");
+
+    // Hiện lại nút avatar sau khi thu nhỏ
+    setTimeout(() => {
+        toggleBtn.style.display = "block";
+    }, 500);
+    }
+
+    function openFullChatbot() {
+      window.open("https://cbot.cusc.vn/?from_minichat=1", "_blank");
+    }
+  </script>
+
+</body>
+</html>

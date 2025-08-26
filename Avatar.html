@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>3D Avatar Model</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent !important;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: transparent !important;
+    }
+  </style>
+</head>
+<body>
+  <script>
+    // 🚫 Dừng mọi giọng đang nói nếu có (khi reload trang)
+    window.speechSynthesis.cancel();
+  </script>
+  
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
+
+  <script>
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 1.6, 0.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 0); // màu nền đen, alpha = 0 (trong suốt)
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enablePan = false;
+    controls.enableZoom = false;
+    controls.minPolarAngle = Math.PI / 2;
+    controls.maxPolarAngle = Math.PI / 2;
+    controls.enableRotate = true;
+    controls.target.set(0, 1.6, 0);
+    controls.update();
+
+    const keyLight = new THREE.DirectionalLight(0xfff2e5, 1.0);
+    keyLight.position.set(1, 1.6, 1);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xddeeff, 0.5);
+    fillLight.position.set(-1, 1.4, 1);
+    scene.add(fillLight);
+
+    const backLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    backLight.position.set(0, 1.5, -1);
+    scene.add(backLight);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+    scene.add(ambientLight);
+
+    const underFillLight = new THREE.DirectionalLight(0xffffff, 0.4);
+    underFillLight.position.set(0, 0.6, 1);
+    underFillLight.target.position.set(0, 1.4, 0);
+    scene.add(underFillLight);
+    scene.add(underFillLight.target);
+
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+
+    let avatar, headBone, mouthOpenIndex;
+    let skinnedMesh;
+
+    const loader = new THREE.GLTFLoader();
+    loader.load(
+      'https://models.readyplayer.me/683172e641bfeee7cc38c831.glb',
+      gltf => {
+        avatar = gltf.scene;
+        scene.add(avatar);
+
+        headBone = avatar.getObjectByName('Head');
+
+        avatar.traverse(obj => {
+          if (obj.isSkinnedMesh && obj.morphTargetDictionary && obj.morphTargetInfluences) {
+            if ('mouthOpen' in obj.morphTargetDictionary) {
+              mouthOpenIndex = obj.morphTargetDictionary['mouthOpen'];
+              skinnedMesh = obj;
+            }
+          }
+        });
+        startRandomBlinking();
+        animate();
+      },
+      undefined,
+      err => console.error('Lỗi load model:', err)
+    );
+
+    function idleHeadMotion() {
+      if (!headBone) return;
+      const t = Date.now() * 0.001;
+      headBone.rotation.z = 0.05 * Math.sin(t * 0.5);
+    }
+
+    function blinkEyes() {
+      if (!skinnedMesh || !('eyeBlinkLeft' in skinnedMesh.morphTargetDictionary) || !('eyeBlinkRight' in skinnedMesh.morphTargetDictionary)) return;
+
+      const leftIndex = skinnedMesh.morphTargetDictionary['eyeBlinkLeft'];
+      const rightIndex = skinnedMesh.morphTargetDictionary['eyeBlinkRight'];
+
+      const duration = 150; // thời gian chớp mắt (ms)
+      const start = Date.now();
+
+      const animateBlink = () => {
+        const t = (Date.now() - start) / duration;
+        if (t < 1) {
+          const val = Math.sin(t * Math.PI); // chớp mềm mại
+          skinnedMesh.morphTargetInfluences[leftIndex] = val;
+          skinnedMesh.morphTargetInfluences[rightIndex] = val;
+          requestAnimationFrame(animateBlink);
+        } else {
+          skinnedMesh.morphTargetInfluences[leftIndex] = 0;
+          skinnedMesh.morphTargetInfluences[rightIndex] = 0;
+        }
+      };
+
+      animateBlink();
+    }
+
+    function startRandomBlinking() {
+      function scheduleNextBlink() {
+        const nextBlink = Math.random() * 5000 + 3000; // từ 3 đến 8 giây
+        setTimeout(() => {
+          blinkEyes();
+          scheduleNextBlink();
+        }, nextBlink);
+      }
+
+      scheduleNextBlink();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      idleHeadMotion();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let cachedVoices = [];
+
+    function loadVoices(callback) {
+      function updateVoices() {
+        cachedVoices = speechSynthesis.getVoices();
+        if (cachedVoices.length) {
+          console.log("✅ Voices loaded:", cachedVoices.map(v => `${v.name} [${v.lang}]`));
+          if (callback) callback();
+        } else {
+          console.warn("⚠️ Voices still not available, retrying...");
+          setTimeout(updateVoices, 200);
+        }
+      }
+
+      if (typeof speechSynthesis !== 'undefined') {
+        speechSynthesis.onvoiceschanged = updateVoices;
+        updateVoices();
+      }
+    }
+
+    loadVoices();
+
+    setTimeout(() => {
+      console.log("📢 Available voices:");
+      cachedVoices.forEach(v => console.log(`${v.name} [${v.lang}]`));
+    }, 1000);
+
+    function speakWithVoice(text) {
+      if (!text || typeof text !== 'string') {
+        console.warn("⚠️ Text is invalid or missing.");
+        return;
+      }
+
+      const voices = cachedVoices;
+
+      if (!voices || !voices.length) {
+        console.warn("⏳ Voices not loaded yet.");
+        return;
+      }
+
+      // Tìm giọng nữ tiếng Việt ưu tiên
+      const preferredVoice = voices.find(v =>
+        (v.name.includes("HoaiMy") || v.name.toLowerCase().includes("female")) &&
+        v.lang.toLowerCase().startsWith("vi")
+      );
+
+      // Nếu không có, thử fallback giọng tiếng Việt bất kỳ
+      const fallbackVoice = voices.find(v =>
+        v.lang.toLowerCase().startsWith("vi")
+      );
+
+      const selectedVoice = preferredVoice || fallbackVoice;
+
+      if (!selectedVoice) {
+        console.warn("🚫 Không tìm thấy giọng tiếng Việt. Không đọc.");
+        return;  // Không đọc nếu không có voice tiếng Việt
+      }
+
+      const msg = new SpeechSynthesisUtterance(text);
+      msg.voice = selectedVoice;
+      msg.lang = "vi-VN";
+      msg.rate = 1;
+      msg.pitch = 1.1;
+
+      console.log(`🔊 Speaking with voice: ${msg.voice.name} - ${msg.voice.lang}`);
+
+      speechSynthesis.cancel();
+      speechSynthesis.speak(msg);
+
+      msg.onboundary = e => {
+        if (e.name === 'word' || e.name === 'sentence') {
+          triggerMouthMovement();
+        }
+      };
+
+      msg.onend = () => {
+        stopMouth();
+      };
+    }
+
+    // Nhận text cần đọc và điều khiển nhép miệng
+    window.addEventListener('message', event => {
+      console.log("💬 Message received:", event.data);
+      if (event.data.type === 'read_text') {
+        if (avatar) {
+          speakWithVoice(event.data.text);
+        } else {
+          console.warn("Avatar chưa sẵn sàng.");
+        }
+      }
+    });
+
+    // Dừng đọc text và nhép miệng
+    window.addEventListener("message", (event) => {
+      if (event.data.type === "stop_reading") {
+        speechSynthesis.cancel();
+      }
+    });
+
+    // Chuyển động miệng theo từng từ
+    function triggerMouthMovement() {
+      if (!skinnedMesh || mouthOpenIndex === undefined) return;
+
+      const duration = 200;
+      const start = Date.now();
+
+      const animateOnce = () => {
+        const t = (Date.now() - start) / duration;
+        if (t < 1) {
+          skinnedMesh.morphTargetInfluences[mouthOpenIndex] = Math.sin(t * Math.PI) * 0.8;
+          requestAnimationFrame(animateOnce);
+        } else {
+          skinnedMesh.morphTargetInfluences[mouthOpenIndex] = 0;
+        }
+      };
+
+      animateOnce();
+    }
+
+    function stopMouth() {
+      if (skinnedMesh && mouthOpenIndex !== undefined) {
+        skinnedMesh.morphTargetInfluences[mouthOpenIndex] = 0;
+      }
+    }
+  </script>
+</body>
+</html>
